@@ -23,6 +23,18 @@ test('runReceipt rejects a directory output before executing commands', async ()
   assert.equal(existsSync(marker), false);
 });
 
+test('runReceipt terminates a command after its configured timeout and settles with bounded output', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cistamp-runner-timeout-'));
+  const started = Date.now();
+  const receipt = await runReceipt([{ command: process.execPath, args: ['-e', 'process.stdout.write("started"); setInterval(() => {}, 1000)'] }], {
+    cwd: dir, out: join(dir, 'receipt.json'), redact: false, failOn: 'never', hashPaths: [], maxLogBytes: 256, commandTimeoutMs: 100
+  });
+  assert.ok(Date.now() - started < 5000);
+  assert.equal(receipt.commands[0].signal, 'SIGTERM');
+  assert.match(receipt.commands[0].stderr, /timed out after 100ms/);
+  assert.ok(Buffer.byteLength(receipt.commands[0].stdout) <= 256);
+});
+
 test('runReceipt executes a local command and writes JSON', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'cistamp-runner-'));
   const out = join(dir, 'receipt.json');

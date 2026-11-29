@@ -21,7 +21,7 @@ export async function runReceipt(commands: CommandSpec[], options: RunOptions): 
   const results: CommandResult[] = [];
 
   for (let index = 0; index < commands.length; index += 1) {
-    results.push(await runOne(commands[index], index, options.cwd, options.maxLogBytes));
+    results.push(await runOne(commands[index], index, options.cwd, options.maxLogBytes, options.commandTimeoutMs));
   }
 
   const failedCount = results.filter((result) => result.exitCode !== 0).length;
@@ -102,7 +102,7 @@ function applyReceiptRedaction(receipt: Receipt): Receipt {
   return { ...value, redaction: { enabled: true, replacements } };
 }
 
-async function runOne(spec: CommandSpec, index: number, cwd: string, maxLogBytes: number): Promise<CommandResult> {
+async function runOne(spec: CommandSpec, index: number, cwd: string, maxLogBytes: number, defaultTimeoutMs?: number): Promise<CommandResult> {
   const started = Date.now();
   const startedAt = new Date(started).toISOString();
   return new Promise((resolveResult) => {
@@ -114,12 +114,24 @@ async function runOne(spec: CommandSpec, index: number, cwd: string, maxLogBytes
     child.stderr?.setEncoding('utf8');
     child.stdout?.on('data', (chunk: string) => { stdout.append(chunk); });
     child.stderr?.on('data', (chunk: string) => { stderr.append(chunk); });
+    let settled = false;
+    const settle = (result: CommandResult) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      resolveResult(result);
+    };
+    const timeoutMs = spec.timeoutMs ?? defaultTimeoutMs;
+    const timer = timeoutMs === undefined ? undefined : setTimeout(() => {
+      stderr.append(`[cistamp: command timed out after ${timeoutMs}ms; sending SIGTERM]\\n`);
+      child.kill('SIGTERM');
+    }, timeoutMs);
     child.on('error', (error) => {
       stderr.append(`${error.message}\n`);
-      resolveResult(done(spec, index, started, startedAt, 127, null, stdout.value, stderr.value));
+      settle(done(spec, index, started, startedAt, 127, null, stdout.value, stderr.value));
     });
     child.on('close', (exitCode, signal) => {
-      resolveResult(done(spec, index, started, startedAt, exitCode, signal, stdout.value, stderr.value));
+      settle(done(spec, index, started, startedAt, exitCode, signal, stdout.value, stderr.value));
     });
   });
 }

@@ -4,6 +4,7 @@ export interface CommandSpec {
   command: string;
   args: string[];
   label?: string;
+  timeoutMs?: number;
 }
 
 export interface CommandResult extends CommandSpec {
@@ -69,4 +70,5 @@ export interface RunOptions {
   failOn: FailOn;
   hashPaths: string[];
   maxLogBytes: number;
+  commandTimeoutMs?: number;
 }
