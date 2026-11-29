@@ -3,7 +3,8 @@ import { parseRunArgs } from './command-parser.js';
 import { renderReceiptFile } from './render.js';
 import { runReceipt } from './runner.js';
 
-const help = `CIStamp - local CI receipts\n\nUsage:\n  cistamp run [options] -- <command> [-- <command>]\n  cistamp render <receipt.json> [--out verification.md]\n\nRun options:\n  -o, --out <path>          JSON receipt path (default: .cistamp/latest.json)\n      --markdown <path>     Also write a Markdown receipt\n      --hash <path>         Hash a required regular file (repeatable)\n      --fail-on <mode>      command-failure | never (default: command-failure)\n      --max-log-bytes <n>   Keep last n bytes for each stream (default: 64000)\n      --redact             Redact obvious secrets (default)\n      --no-redact          Disable redaction\n\nCommand syntax:\n  -- separates commands; use --- to pass a literal -- argument to a command.\n\nExamples:\n  cistamp run -- npm test -- npm run build\n  cistamp run -- node script.mjs --- --child-option\n  cistamp render .cistamp/latest.json --out verification.md\n`;
+const help = `CIStamp - local CI receipts\n\nUsage:\n  cistamp run [options] -- <command> [-- <command>]\n  cistamp render <receipt.json> [--out verification.md]\n\nRun options:\n  -o, --out <path>          JSON receipt path (default: .cistamp/latest.json)\n      --markdown <path>     Also write a Markdown receipt\n      --hash <path>         Hash a required regular file (repeatable)\n      --fail-on <mode>      command-failure | never (default: command-failure)\n      --max-log-bytes <n>   Keep last n bytes for each stream (default: 64000)
+      --command-timeout-ms <n> Terminate commands after n milliseconds (default: disabled)\n      --redact             Redact obvious secrets (default)\n      --no-redact          Disable redaction\n\nCommand syntax:\n  -- separates commands; use --- to pass a literal -- argument to a command.\n\nExamples:\n  cistamp run -- npm test -- npm run build\n  cistamp run -- node script.mjs --- --child-option\n  cistamp render .cistamp/latest.json --out verification.md\n`;
 
 export async function main(argv = process.argv.slice(2)): Promise<number> {
   const [command, ...rest] = argv;
@@ -36,7 +37,8 @@ async function runCommand(args: string[]): Promise<number> {
     redact: parsed.redact,
     failOn: parsed.failOn,
     hashPaths: parsed.hashPaths,
-    maxLogBytes: parsed.maxLogBytes
+    maxLogBytes: parsed.maxLogBytes,
+    commandTimeoutMs: parsed.commandTimeoutMs || undefined
   });
   process.stdout.write(`CIStamp wrote ${parsed.out}\n`);
   if (parsed.markdownOut) process.stdout.write(`CIStamp wrote ${parsed.markdownOut}\n`);

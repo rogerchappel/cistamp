@@ -8,6 +8,7 @@ export interface ParsedRunArgs {
   failOn: FailOn;
   hashPaths: string[];
   maxLogBytes: number;
+  commandTimeoutMs: number;
 }
 
 export function parseRunArgs(args: string[]): ParsedRunArgs {
@@ -18,6 +19,7 @@ export function parseRunArgs(args: string[]): ParsedRunArgs {
   let redact = true;
   let failOn: FailOn = 'command-failure';
   let maxLogBytes = 64_000;
+  let commandTimeoutMs = 0;
   let parsingCommand = false;
 
   for (let index = 0; index < args.length; index += 1) {
@@ -54,6 +56,12 @@ export function parseRunArgs(args: string[]): ParsedRunArgs {
         maxLogBytes = value;
         break;
       }
+      case '--command-timeout-ms': {
+        const value = Number(requireValue(args, ++index, token));
+        if (!Number.isInteger(value) || value < 0) throw new Error('--command-timeout-ms must be an integer >= 0');
+        commandTimeoutMs = value;
+        break;
+      }
       case '--no-redact':
         redact = false;
         break;
@@ -65,7 +73,7 @@ export function parseRunArgs(args: string[]): ParsedRunArgs {
     }
   }
 
-  return { commands: splitCommands(commandTokens), out, markdownOut, redact, failOn, hashPaths, maxLogBytes };
+  return { commands: splitCommands(commandTokens), out, markdownOut, redact, failOn, hashPaths, maxLogBytes, commandTimeoutMs };
 }
 
 function splitCommands(tokens: string[]): CommandSpec[] {
