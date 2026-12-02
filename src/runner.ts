@@ -115,16 +115,24 @@ async function runOne(spec: CommandSpec, index: number, cwd: string, maxLogBytes
     child.stdout?.on('data', (chunk: string) => { stdout.append(chunk); });
     child.stderr?.on('data', (chunk: string) => { stderr.append(chunk); });
     let settled = false;
+    let killTimer: NodeJS.Timeout | undefined;
     const settle = (result: CommandResult) => {
       if (settled) return;
       settled = true;
       if (timer) clearTimeout(timer);
+      if (killTimer) clearTimeout(killTimer);
       resolveResult(result);
     };
     const timeoutMs = spec.timeoutMs ?? defaultTimeoutMs;
     const timer = timeoutMs === undefined ? undefined : setTimeout(() => {
       stderr.append(`[cistamp: command timed out after ${timeoutMs}ms; sending SIGTERM]\\n`);
       child.kill('SIGTERM');
+      killTimer = setTimeout(() => {
+        if (child.exitCode === null && child.signalCode === null) {
+          stderr.append('[cistamp: command did not exit after SIGTERM; sending SIGKILL]\n');
+          child.kill('SIGKILL');
+        }
+      }, 1000);
     }, timeoutMs);
     child.on('error', (error) => {
       stderr.append(`${error.message}\n`);
