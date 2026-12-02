@@ -35,6 +35,18 @@ test('runReceipt terminates a command after its configured timeout and settles w
   assert.ok(Buffer.byteLength(receipt.commands[0].stdout) <= 256);
 });
 
+test('runReceipt escalates to SIGKILL when a timed-out command ignores SIGTERM', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cistamp-runner-timeout-ignore-term-'));
+  const started = Date.now();
+  const receipt = await runReceipt([{ command: process.execPath, args: ['-e', 'process.on("SIGTERM", () => { process.stdout.write("ignored") }); setInterval(() => {}, 1000)'] }], {
+    cwd: dir, out: join(dir, 'receipt.json'), redact: false, failOn: 'never', hashPaths: [], maxLogBytes: 1024, commandTimeoutMs: 100
+  });
+  assert.ok(Date.now() - started < 5000);
+  assert.equal(receipt.commands[0].signal, 'SIGKILL');
+  assert.match(receipt.commands[0].stderr, /timed out after 100ms/);
+  assert.match(receipt.commands[0].stderr, /sending SIGKILL/);
+});
+
 test('runReceipt executes a local command and writes JSON', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'cistamp-runner-'));
   const out = join(dir, 'receipt.json');
